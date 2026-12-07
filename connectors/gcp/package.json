@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@google-cloud/compute": "^7.10.0",
-    "@google-cloud/run": "^4.2.0",
+    "@google-cloud/run": "^4.3.0",
     "@google-cloud/container": "^7.3.0"
   }
 }
