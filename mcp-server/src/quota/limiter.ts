@@ -48,10 +48,25 @@ const UNLIMITED_TOKENS = new Set(["off", "none", "unlimited", "disabled", "false
  * - any positive integer ≥ 1 → that value
  */
 export function resolveToolRatePerMin(raw: string | undefined): number {
-  if (raw === undefined || raw === "") return DEFAULT_LIMIT_PER_MIN;
+  return resolveRatePerMin(raw, DEFAULT_LIMIT_PER_MIN);
+}
+
+/** Default per-IP cap for the whole `/api` management plane. */
+export const DEFAULT_API_RATE_PER_MIN = 300;
+
+/** Resolve `OMCP_API_RATE_PER_MIN` — the per-IP cap on `/api/*`.
+ *  Same rules as resolveToolRatePerMin, with a default of 300. Raise it
+ *  when many UI users share one egress IP (reverse proxy, NAT) or for
+ *  test suites that drive the UI from a single host. */
+export function resolveApiRatePerMin(raw: string | undefined): number {
+  return resolveRatePerMin(raw, DEFAULT_API_RATE_PER_MIN);
+}
+
+function resolveRatePerMin(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || raw === "") return fallback;
   if (UNLIMITED_TOKENS.has(raw.trim().toLowerCase())) return Number.POSITIVE_INFINITY;
   const n = Number(raw);
-  if (!Number.isFinite(n) || n < 1) return DEFAULT_LIMIT_PER_MIN;
+  if (!Number.isFinite(n) || n < 1) return fallback;
   return Math.floor(n);
 }
 

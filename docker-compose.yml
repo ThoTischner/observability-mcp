@@ -204,6 +204,9 @@ services:
       # non-demo run the file is absent and the source reports "down"
       # without blocking startup.
       - KUBECONFIG=/k3s-kubeconfig/kubeconfig-internal.yaml
+      # Per-IP cap on /api/* (default 300/min). CI's UI smoke suite
+      # raises it: every browser test shares one source IP.
+      - OMCP_API_RATE_PER_MIN=${OMCP_API_RATE_PER_MIN:-}
     volumes:
       - k3s-kubeconfig:/k3s-kubeconfig:ro
     healthcheck:

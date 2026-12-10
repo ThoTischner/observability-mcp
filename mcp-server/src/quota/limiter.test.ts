@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { IdentityRateLimiter, resolveToolRatePerMin } from "./limiter.js";
+import { IdentityRateLimiter, resolveToolRatePerMin, resolveApiRatePerMin } from "./limiter.js";
 
 test("resolveToolRatePerMin — unset / empty / non-numeric returns default 60", () => {
   assert.equal(resolveToolRatePerMin(undefined), 60);
@@ -224,4 +224,18 @@ test("IdentityRateLimiter — inspect() reports the per-identity limit too (not 
   });
   assert.equal(lim.inspect("default agent").limit, 600);
   assert.equal(lim.inspect("default other").limit, 60);
+});
+
+test("resolveApiRatePerMin — default 300, positive override, unlimited tokens", () => {
+  assert.equal(resolveApiRatePerMin(undefined), 300);
+  assert.equal(resolveApiRatePerMin(""), 300);
+  assert.equal(resolveApiRatePerMin("0"), 300);
+  assert.equal(resolveApiRatePerMin("-5"), 300);
+  assert.equal(resolveApiRatePerMin("abc"), 300);
+  assert.equal(resolveApiRatePerMin("3000"), 3000);
+  assert.equal(resolveApiRatePerMin("120.9"), 120);
+  assert.equal(resolveApiRatePerMin("off"), Number.POSITIVE_INFINITY);
+  assert.equal(resolveApiRatePerMin("Unlimited"), Number.POSITIVE_INFINITY);
+  // The tool limiter keeps its own default.
+  assert.equal(resolveToolRatePerMin(undefined), 60);
 });

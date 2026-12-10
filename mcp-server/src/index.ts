@@ -96,7 +96,7 @@ import { readCatalogFile, CatalogStore } from "./catalog/loader.js";
 import { readProductsFile, ProductsStore, validateProduct, writeProductsFile, ProductsLoadError } from "./products/loader.js";
 import { REGISTERED_TOOL_NAMES, REGISTERED_TOOLS, unknownToolNames } from "./tools/registry-names.js";
 import { redactValue } from "./policy/redact.js";
-import { IdentityRateLimiter, resolveToolRatePerMin, parseKeyRateLimits } from "./quota/limiter.js";
+import { IdentityRateLimiter, resolveToolRatePerMin, resolveApiRatePerMin, parseKeyRateLimits } from "./quota/limiter.js";
 import { TokenBudget, estimateTokensFor, resolveDailyTokenLimit } from "./quota/token-budget.js";
 import { applyBudgetDecision } from "./quota/charge.js";
 import { getPluginLoader } from "./connectors/loader.js";
@@ -1357,12 +1357,15 @@ async function main() {
   // enough to leave a polling UI plenty of headroom (300/min per IP),
   // tight enough to stop unauthenticated brute-force walks of /api/*
   // (and to keep CodeQL's missing-rate-limiting rule satisfied for
-  // every downstream route).
+  // every downstream route). OMCP_API_RATE_PER_MIN overrides the cap;
+  // "off" disables it (e.g. when an upstream gateway already limits).
+  const apiRatePerMin = resolveApiRatePerMin(process.env.OMCP_API_RATE_PER_MIN);
   app.use(
     "/api",
     rateLimit({
       windowMs: 60_000,
-      max: 300,
+      max: Number.isFinite(apiRatePerMin) ? apiRatePerMin : Number.MAX_SAFE_INTEGER,
+      skip: () => !Number.isFinite(apiRatePerMin),
       standardHeaders: true,
       legacyHeaders: false,
       message: { error: "rate limited" },
