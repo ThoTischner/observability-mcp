@@ -6,10 +6,16 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `OMCP_API_RATE_PER_MIN` sets the per-IP cap on `/api/*` (default 300/min,
+  `off` disables it). Useful when many UI users share one egress IP behind a
+  reverse proxy or NAT.
+
 ### Security
 
 - Base images (server, demo agent, example services) refreshed to the current
-  `node:26-alpine` digest, Node 26.13.1. The nightly base-image-freshness
+  `node:26-alpine` digest, Node 26.15.0. The nightly base-image-freshness
   check flagged the stale pin.
 
 ## [3.9.17] — 2026-10-26

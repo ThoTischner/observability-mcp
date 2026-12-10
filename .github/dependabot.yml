@@ -1,4 +1,13 @@
 version: 2
+# The Playwright runner image and @playwright/test must move in one PR:
+# a version mismatch means Chromium is missing and every UI smoke test
+# fails within milliseconds.
+multi-ecosystem-groups:
+  playwright:
+    schedule:
+      interval: weekly
+      day: monday
+
 # Weekly scans on Monday; major bumps open individual PRs (not grouped).
 # Closed major-bump PRs remain dismissed until a newer version appears
 # or the config is re-validated — touching this file forces a rescan.
@@ -62,13 +71,9 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
 
-  # Demo + CI-only images and test tooling. The Playwright test runner
-  # and its base image must stay on the same version — ui-smoke fails if
-  # one PR moves without the other, so merge them together.
+  # Demo + CI-only images and test tooling.
   - package-ecosystem: npm
-    directories:
-      - /examples/example-services
-      - /mcp-server/playwright
+    directory: /examples/example-services
     schedule:
       interval: weekly
       day: monday
@@ -79,7 +84,18 @@ updates:
       - /connectors
       - /examples/agent
       - /examples/example-services
-      - /mcp-server/playwright
     schedule:
       interval: weekly
       day: monday
+
+  # Playwright test runner + its base image: one PR via the
+  # multi-ecosystem group above.
+  - package-ecosystem: npm
+    directory: /mcp-server/playwright
+    patterns: ["*"]
+    multi-ecosystem-group: playwright
+
+  - package-ecosystem: docker
+    directory: /mcp-server/playwright
+    patterns: ["*"]
+    multi-ecosystem-group: playwright

@@ -36,6 +36,7 @@ Two adjacent controls fall under the same umbrella:
 |---|---|---|---|
 | **PII / secret redaction** of `query_logs` output | `OMCP_REDACTION` | `on` | [redaction.md](redaction.md) |
 | **Per-identity rate limit** on the `/mcp` transport | `OMCP_TOOL_RATE_PER_MIN` | 60 | (in this doc, "Rate limits") |
+| **Per-IP rate limit** on the `/api/*` management plane | `OMCP_API_RATE_PER_MIN` (`off` disables) | 300 | (in this doc, "Rate limits") |
 | **Per-identity daily token budget** on the MCP tool layer | `OMCP_TOOL_DAILY_TOKENS` (+ optional `OMCP_TOKEN_BUDGET_FILE` for restart survival) | 0 (uncapped) | (in this doc, "Token budget") |
 
 ## Minimal production-ready setup
@@ -218,6 +219,13 @@ set it to `off`, `none`, `unlimited`, `disabled`, or `false`
 (case-insensitive). In that mode `/api/usage` reports `limit: null`
 for every identity. Anonymous `/mcp` traffic (no `OMCP_API_KEYS`) is
 unaffected; the existing IP-level express-rate-limit still applies.
+
+The management plane (`/api/*`, which the Web UI polls) has a separate
+per-IP cap of 300 requests/minute. `OMCP_API_RATE_PER_MIN` overrides
+it with the same parsing rules (positive integer, or `off` & co. to
+disable). Raise it when many UI users reach the server through one
+egress IP — a reverse proxy without `trust proxy`, or a corporate NAT —
+otherwise they share a single bucket and start seeing HTTP 429.
 
 Every `/mcp` response carries the live bucket state in headers so a
 well-behaved client can self-pace before hitting the cap:

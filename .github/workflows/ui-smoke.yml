@@ -18,6 +18,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Build & start the demo stack
+        # The suite drives the UI from one IP with two workers while the
+        # pages poll — it outruns the default 300/min per-IP /api cap and
+        # flips flakily into 429s (mode switch rejected, networkidle never
+        # reached). The limiter itself is covered by unit tests.
+        env:
+          OMCP_API_RATE_PER_MIN: "6000"
         run: docker compose --profile demo up -d --build --wait --wait-timeout 300
 
       - name: Wait for MCP server /api/sources to converge
