@@ -1,12 +1,12 @@
-import { test, expect, request } from "@playwright/test";
+import { test, expect } from "@playwright/test";
+import { apiContext, mustPut } from "./api-context.mjs";
 
 const BASE = process.env.OMCP_UI_BASE || "http://localhost:3000";
 
-// Pin the new Products page UI surfaces shipped in the card-redesign
-// slice. The CI integration job seeds two products via PUT
-// /api/products/:id, then this spec asserts:
-//   - The "About Products" leitfaden card renders, has the three
-//     headings, and can be collapsed via click on its header.
+// Pin the Products page UI surfaces. beforeAll seeds a product via
+// PUT /api/products/:id (CSRF-aware context), then this spec asserts:
+//   - The MCP Products card leads the page (#410 layout) and its
+//     "Bind a credential" disclosure shows the OMCP_KEY_PRODUCTS snippet.
 //   - The view-toggle (Cards / Table) renders and switches view
 //     mode, with the choice persisted to localStorage.
 //   - At least one product card renders with the seeded brand
@@ -19,8 +19,8 @@ test.describe("Products UI", () => {
     // Seed two products via the API so the assertions below have
     // something to render against. Anonymous mode = no auth needed
     // in CI / local demo.
-    const api = await request.newContext({ baseURL: BASE });
-    await api.put("/api/products/playwright-ops", {
+    const api = await apiContext();
+    await mustPut(api, "/api/products/playwright-ops", {
       data: {
         id: "playwright-ops",
         name: "Playwright Ops Bundle",
@@ -34,22 +34,20 @@ test.describe("Products UI", () => {
   });
 
   test.afterAll(async () => {
-    const api = await request.newContext({ baseURL: BASE });
+    const api = await apiContext();
     await api.delete("/api/products/playwright-ops");
     await api.dispose();
   });
 
-  test("Products page renders leitfaden + card grid with branding", async ({ page }) => {
+  test("Products page renders the MCP Products hero + card grid with branding", async ({ page }) => {
     await page.goto(BASE);
     await page.click("[data-page=products]");
     await page.waitForSelector("#page-products.active");
 
-    // Leitfaden card present with all three sections.
-    const leitfaden = page.locator("#mcp-products-leitfaden");
-    await expect(leitfaden).toBeVisible();
-    await expect(leitfaden.locator("h3", { hasText: "What is a product?" })).toBeVisible();
-    await expect(leitfaden.locator("h3", { hasText: "When do I need one?" })).toBeVisible();
-    await expect(leitfaden.locator("h3", { hasText: "How do agents pick one up?" })).toBeVisible();
+    // Since #410 the page leads with the MCP Products card; the old
+    // "About Products" leitfaden became the H1 info popover.
+    await expect(page.locator("#page-products h1 button.info")).toBeVisible();
+    await expect(page.locator("#mcp-products-card")).toBeVisible();
 
     // View-toggle present, defaulting to cards.
     const cardsBtn = page.locator("#mcp-pv-cards");
@@ -72,22 +70,15 @@ test.describe("Products UI", () => {
     await expect(page.locator(".pempty-templates")).toHaveCount(0);
   });
 
-  test("Leitfaden collapse persists across reloads", async ({ page }) => {
+  test("Bind-a-credential disclosure expands to the OMCP_KEY_PRODUCTS snippet", async ({ page }) => {
     await page.goto(BASE);
     await page.click("[data-page=products]");
     await page.waitForSelector("#page-products.active");
-    const card = page.locator("#mcp-products-leitfaden");
-    await expect(card).not.toHaveClass(/collapsed/);
-    // Click the header to collapse.
-    await card.locator(".card-header").click();
-    await expect(card).toHaveClass(/collapsed/);
-    // Reload — collapsed state survives via localStorage.
-    await page.reload();
-    await page.click("[data-page=products]");
-    await page.waitForSelector("#page-products.active");
-    await expect(page.locator("#mcp-products-leitfaden")).toHaveClass(/collapsed/);
-    // Restore for the next test.
-    await page.locator("#mcp-products-leitfaden .card-header").click();
+    const bind = page.locator("#mcp-products-card details.pg-bind");
+    await expect(bind).not.toHaveAttribute("open", "");
+    await bind.locator("summary").click();
+    await expect(bind).toHaveAttribute("open", "");
+    await expect(bind.locator("pre")).toContainText("OMCP_KEY_PRODUCTS");
   });
 
   test("Agent preview — /api/products/:id/preview returns filtered tools + card 'Preview as agent' opens the modal", async ({ page, request: apiReq }) => {
@@ -118,7 +109,7 @@ test.describe("Products UI", () => {
   test("Wizard Review pane — embedded agent preview reflects the in-form tools selection (no server roundtrip)", async ({ page }) => {
     // Delete the seeded product so the empty-state path renders the
     // templates we click in the next step.
-    const api = await request.newContext({ baseURL: BASE });
+    const api = await apiContext();
     await api.delete("/api/products/playwright-ops");
     await api.dispose();
     await page.goto(BASE);
@@ -139,9 +130,9 @@ test.describe("Products UI", () => {
     // A tool NOT in the template is not in the preview.
     await expect(preview).not.toContainText("get_topology");
     // Cancel + re-seed.
-    await page.locator("button:has-text(\"Cancel\")").first().click();
-    const api2 = await request.newContext({ baseURL: BASE });
-    await api2.put("/api/products/playwright-ops", {
+    await page.locator("#mcp-product-modal button", { hasText: "Cancel" }).click();
+    const api2 = await apiContext();
+    await mustPut(api2, "/api/products/playwright-ops", {
       data: {
         id: "playwright-ops", name: "Playwright Ops Bundle",
         status: "published", tools: ["query_logs", "query_metrics"],
@@ -154,7 +145,7 @@ test.describe("Products UI", () => {
   test("Wizard — 4 panes, Back/Next navigation, validation gates Identity, Review summary", async ({ page }) => {
     // Delete the seeded product so the empty-state templates path
     // gives us a clean wizard open.
-    const api = await request.newContext({ baseURL: BASE });
+    const api = await apiContext();
     await api.delete("/api/products/playwright-ops");
     await api.dispose();
     await page.goto(BASE);
@@ -214,9 +205,9 @@ test.describe("Products UI", () => {
     await expect(page.locator("#wiz-pane-1")).toBeVisible();
 
     // Cancel + restore seed for downstream tests.
-    await page.locator("button:has-text(\"Cancel\")").first().click();
-    const api2 = await request.newContext({ baseURL: BASE });
-    await api2.put("/api/products/playwright-ops", {
+    await page.locator("#mcp-product-modal button", { hasText: "Cancel" }).click();
+    const api2 = await apiContext();
+    await mustPut(api2, "/api/products/playwright-ops", {
       data: {
         id: "playwright-ops", name: "Playwright Ops Bundle",
         status: "published", tools: ["query_logs", "query_metrics"],
@@ -229,7 +220,7 @@ test.describe("Products UI", () => {
   test("Tools picker — renders categories, syncs selections to the hidden textarea, prefills from a template", async ({ page }) => {
     // Delete the seeded product so the empty-state templates render
     // a "+ click to open with tools prefilled" path we can exercise.
-    const api = await request.newContext({ baseURL: BASE });
+    const api = await apiContext();
     await api.delete("/api/products/playwright-ops");
     await api.dispose();
     await page.goto(BASE);
@@ -239,6 +230,11 @@ test.describe("Products UI", () => {
     // Click "Ops Bundle" — opens the modal prefilled with 4 tools.
     await page.locator(".pempty-tpl").nth(0).click();
     await expect(page.locator("#mcp-product-modal.open")).toBeVisible();
+    // The picker lives on wizard step 2 (Tools); Identity must be valid
+    // before the wizard lets us leave step 1.
+    await page.locator("#mcp-product-id").fill("playwright-picker");
+    await page.click('.wiz-step-btn[data-step="2"]');
+    await expect(page.locator("#wiz-pane-2")).toBeVisible();
     // Picker categories present.
     await expect(page.locator(".tools-picker .tp-cat", { hasText: "Discovery" })).toBeVisible();
     await expect(page.locator(".tools-picker .tp-cat", { hasText: "Query" })).toBeVisible();
@@ -259,11 +255,15 @@ test.describe("Products UI", () => {
     // "Select all" enables every tool.
     await page.locator(".tools-picker .tp-actions button", { hasText: "Select all" }).click();
     const all = (await page.locator("#mcp-product-tools").inputValue()).split("\n").filter(Boolean);
-    expect(all.length).toBe(8);
+    // Every tool the picker offers, not a hard-coded count: the tool
+    // registry grows over time.
+    const offered = await page.locator(".tools-picker input[data-tool]").count();
+    expect(offered).toBeGreaterThan(4);
+    expect(all.length).toBe(offered);
     // Cancel + re-seed for remaining tests.
-    await page.locator("button:has-text(\"Cancel\")").first().click();
-    const api2 = await request.newContext({ baseURL: BASE });
-    await api2.put("/api/products/playwright-ops", {
+    await page.locator("#mcp-product-modal button", { hasText: "Cancel" }).click();
+    const api2 = await apiContext();
+    await mustPut(api2, "/api/products/playwright-ops", {
       data: {
         id: "playwright-ops", name: "Playwright Ops Bundle",
         status: "published", tools: ["query_logs", "query_metrics"],
@@ -276,7 +276,7 @@ test.describe("Products UI", () => {
   test("Empty-state templates prefill the product modal (regression: was a no-op in initial slice)", async ({ page }) => {
     // Delete the seeded product so the empty state with templates
     // renders. afterAll restores ordering for the next workers.
-    const api = await request.newContext({ baseURL: BASE });
+    const api = await apiContext();
     await api.delete("/api/products/playwright-ops");
     await api.dispose();
     await page.goto(BASE);
@@ -292,9 +292,9 @@ test.describe("Products UI", () => {
     const toolsLines = await page.locator("#mcp-product-tools").inputValue();
     expect(toolsLines.split("\n").sort()).toEqual(["detect_anomalies", "get_service_health", "query_logs", "query_metrics"]);
     // Cancel + re-seed for the remaining tests.
-    await page.locator("button:has-text(\"Cancel\")").first().click();
-    const api2 = await request.newContext({ baseURL: BASE });
-    await api2.put("/api/products/playwright-ops", {
+    await page.locator("#mcp-product-modal button", { hasText: "Cancel" }).click();
+    const api2 = await apiContext();
+    await mustPut(api2, "/api/products/playwright-ops", {
       data: {
         id: "playwright-ops",
         name: "Playwright Ops Bundle",

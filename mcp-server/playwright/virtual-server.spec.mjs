@@ -1,4 +1,5 @@
-import { test, expect, request } from "@playwright/test";
+import { test, expect } from "@playwright/test";
+import { apiContext, mustPut } from "./api-context.mjs";
 
 const BASE = process.env.OMCP_UI_BASE || "http://localhost:3000";
 
@@ -35,8 +36,8 @@ async function jsonRpcHttp(api, url, body) {
 
 test.describe("MCP virtual server (/mcp/v/<slug>)", () => {
   test.beforeAll(async () => {
-    const api = await request.newContext({ baseURL: BASE });
-    await api.put(`/api/products/${PRODUCT_ID}`, {
+    const api = await apiContext();
+    await mustPut(api, `/api/products/${PRODUCT_ID}`, {
       data: {
         id: PRODUCT_ID,
         name: "Playwright Virtual Server",
@@ -49,13 +50,13 @@ test.describe("MCP virtual server (/mcp/v/<slug>)", () => {
   });
 
   test.afterAll(async () => {
-    const api = await request.newContext({ baseURL: BASE });
+    const api = await apiContext();
     await api.delete(`/api/products/${PRODUCT_ID}`);
     await api.dispose();
   });
 
   test("initialize + tools/list returns ONLY the product's tools", async () => {
-    const api = await request.newContext({ baseURL: BASE });
+    const api = await apiContext();
     const init = await jsonRpcHttp(api, `/mcp/v/${PRODUCT_ID}`, {
       jsonrpc: "2.0",
       id: 1,
@@ -95,7 +96,7 @@ test.describe("MCP virtual server (/mcp/v/<slug>)", () => {
   });
 
   test("root /mcp still exposes the full tool surface (backwards compat)", async () => {
-    const api = await request.newContext({ baseURL: BASE });
+    const api = await apiContext();
     const init = await jsonRpcHttp(api, `/mcp`, {
       jsonrpc: "2.0",
       id: 1,
@@ -126,7 +127,7 @@ test.describe("MCP virtual server (/mcp/v/<slug>)", () => {
   });
 
   test("missing virtual server returns 404", async () => {
-    const api = await request.newContext({ baseURL: BASE });
+    const api = await apiContext();
     const res = await api.post(`/mcp/v/does-not-exist-${Date.now()}`, {
       headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
       data: {
