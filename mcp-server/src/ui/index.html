@@ -1088,6 +1088,9 @@
     .wiz-step-line { flex: 1; height: 1px; background: var(--border); min-width: 12px; }
     .wiz-step-help { padding: 0 0 var(--sp-3); opacity: .85; line-height: 1.5; }
     .wiz-pane[hidden] { display: none; }
+    /* .btn sets display:inline-flex, which beats the UA [hidden] rule:
+       wizard Back/Next/Save toggled via .hidden stayed visible. */
+    .btn[hidden] { display: none; }
 
     /* Review pane */
     .wiz-review-grid { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-2) var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--surface-2); border-radius: var(--radius-sm); border: 1px solid var(--border); }

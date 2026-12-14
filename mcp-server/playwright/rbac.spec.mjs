@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { apiContext } from "./api-context.mjs";
 
 const BASE = process.env.OMCP_UI_BASE || "http://localhost:3000";
 
@@ -138,7 +139,8 @@ test.describe("Policies UI — engine banner + sticky dry-run", () => {
     await expect(page.locator("#pol-pane-bindings")).toContainText("OMCP_USERS_FILE");
   });
 
-  test("Role authoring — '+ New role' button rendered under file engine; PUT /api/policy/roles 409 under builtin", async ({ page, request: apiReq }) => {
+  test("Role authoring — '+ New role' button rendered under file engine; PUT /api/policy/roles 409 under builtin", async ({ page }) => {
+    const apiReq = await apiContext();
     // Demo profile runs the built-in engine. The button is in the
     // DOM but disabled via the CSS gate (pointer-events: none,
     // opacity .35). Server-side 409 confirms the matching backend
@@ -160,9 +162,11 @@ test.describe("Policies UI — engine banner + sticky dry-run", () => {
     expect(r.status()).toBe(409);
     const j = await r.json();
     expect(j.code).toBe("OMCP_POLICY_ENGINE_BUILTIN");
+    await apiReq.dispose();
   });
 
-  test("PUT /api/policy/roles — input validation: bad pattern + unknown resource/action", async ({ request: apiReq }) => {
+  test("PUT /api/policy/roles — input validation: bad pattern + unknown resource/action", async ({}) => {
+    const apiReq = await apiContext();
     // Bad role name pattern (forbidden chars).
     const bad = await apiReq.put("/api/policy/roles/" + encodeURIComponent("bad name with spaces"), {
       data: { permissions: [] },
@@ -171,9 +175,11 @@ test.describe("Policies UI — engine banner + sticky dry-run", () => {
     // 409 (engine builtin) is also acceptable since the engine check
     // runs before; what matters is the bad pattern doesn't write.
     expect([400, 409]).toContain(bad.status());
+    await apiReq.dispose();
   });
 
-  test("PUT /api/users/:name/roles — 409 when OMCP_USERS_FILE unset, 422 on unknown role, 200 on success", async ({ request: apiReq }) => {
+  test("PUT /api/users/:name/roles — 409 when OMCP_USERS_FILE unset, 422 on unknown role, 200 on success", async ({}) => {
+    const apiReq = await apiContext();
     // 409 path — demo profile doesn't set OMCP_USERS_FILE.
     const r409 = await apiReq.put("/api/users/anyone/roles", { data: { roles: ["admin"] } });
     expect(r409.status()).toBe(409);
@@ -184,6 +190,7 @@ test.describe("Policies UI — engine banner + sticky dry-run", () => {
     // which the demo profile doesn't provide. The shape pinned here
     // proves the failure-mode wiring; the success path is exercised
     // server-side by readUsersFile/writeUsersFile unit tests.
+    await apiReq.dispose();
   });
 
   test("Roles matrix — effective-permissions overlay renders + reflects selected subject", async ({ page }) => {
@@ -213,14 +220,16 @@ test.describe("Policies UI — engine banner + sticky dry-run", () => {
     // selector — but the overlay computation is pure client-side
     // composition over POL_SNAPSHOT, so a synthetic subject is a
     // faithful test of the rendering branch.
+    // The page script declares these with top-level `let`, so they are
+    // global bindings but not window properties: assign them by name.
     await page.evaluate(() => {
       // Select the admin role so its grants overlap heavily with
       // the synthetic admin-bundle subject (gives plenty of "via"
       // cells) and at least one cell flips to "denied" depending on
       // grants of the chosen subject roles.
-      window.POL_SELECTED_ROLE = "admin";
-      window.POL_EFFECTIVE_SUBJECT = { kind: "user", id: "alice", roles: ["viewer"] };
-      window.polRolesRender();
+      POL_SELECTED_ROLE = "admin";
+      POL_EFFECTIVE_SUBJECT = { kind: "user", id: "alice", roles: ["viewer"] };
+      polRolesRender();
     });
     // Title reflects the selected subject.
     await expect(page.locator("#pol-role-detail h3")).toContainText(/effective view for alice/);
@@ -240,8 +249,8 @@ test.describe("Policies UI — engine banner + sticky dry-run", () => {
     // operator role should also produce allowed + denied cells, and
     // the legend updates.
     await page.evaluate(() => {
-      window.POL_EFFECTIVE_SUBJECT = { kind: "user", id: "bob", roles: ["operator"] };
-      window.polRolesRender();
+      POL_EFFECTIVE_SUBJECT = { kind: "user", id: "bob", roles: ["operator"] };
+      polRolesRender();
     });
     await expect(page.locator("#pol-role-detail h3")).toContainText(/effective view for bob/);
     await expect(page.locator(".pol-effective-bar")).toContainText(/via roles:/i);
@@ -249,8 +258,8 @@ test.describe("Policies UI — engine banner + sticky dry-run", () => {
 
     // Clearing the overlay must restore the role-centric view.
     await page.evaluate(() => {
-      window.POL_EFFECTIVE_SUBJECT = null;
-      window.polRolesRender();
+      POL_EFFECTIVE_SUBJECT = null;
+      polRolesRender();
     });
     await expect(matrix.locator('td[data-effective]')).toHaveCount(0);
     await expect(matrix.locator('td[data-grant="true"]').first()).toBeVisible();

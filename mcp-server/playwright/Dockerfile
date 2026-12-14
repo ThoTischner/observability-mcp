@@ -19,10 +19,9 @@ RUN npm install --no-audit --no-fund --silent
 # here turns that into one clear build error.
 RUN node -e "require('@playwright/test').chromium.launch().then(b => b.close()).catch(e => { console.error('Playwright runner/image version mismatch: @playwright/test ' + require('@playwright/test/package.json').version + ' cannot launch the browser in this base image. Bump package.json and the FROM tag together.\\n' + e.message.split('\\n')[0]); process.exit(1); })"
 
-COPY playwright.config.mjs ./playwright.config.mjs
-# Every spec in this directory runs — a spec that is never copied in
-# silently never runs in CI.
-COPY *.spec.mjs ./
+# Config, shared helpers and every spec: a spec (or helper) that is
+# never copied in silently never runs in CI.
+COPY *.mjs ./
 
 # Run as the image's unprivileged user (Chromium sandboxing expects it too).
 RUN chown -R pwuser:pwuser /work
