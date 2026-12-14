@@ -96,7 +96,10 @@ jobs:
           # truncated blob. (The old `curl | head -c` tripped SIGPIPE → exit 23
           # under pipefail and showed the pre-existing version, so it failed the
           # job even when the publish succeeded.)
-          url="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.ThoTischner/observability-mcp"
+          # Ask for the latest version only: the list endpoint pages at 30
+          # entries, and past 30 releases the newest one is no longer on the
+          # first page, so a plain search never sees it.
+          url="https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.ThoTischner/observability-mcp&version=latest"
           for i in $(seq 1 15); do
             body="$(curl -fsS "$url")" || { echo "registry query failed — retry $i/15"; sleep 10; continue; }
             if printf '%s' "$body" | grep -qF "\"version\":\"$VERSION\""; then
