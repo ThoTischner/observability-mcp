@@ -20,13 +20,9 @@ RUN npm install --no-audit --no-fund --silent
 RUN node -e "require('@playwright/test').chromium.launch().then(b => b.close()).catch(e => { console.error('Playwright runner/image version mismatch: @playwright/test ' + require('@playwright/test/package.json').version + ' cannot launch the browser in this base image. Bump package.json and the FROM tag together.\\n' + e.message.split('\\n')[0]); process.exit(1); })"
 
 COPY playwright.config.mjs ./playwright.config.mjs
-COPY smoke.spec.mjs        ./smoke.spec.mjs
-COPY tables-filters-density.spec.mjs ./tables-filters-density.spec.mjs
-COPY topology.spec.mjs ./topology.spec.mjs
-COPY rail.spec.mjs ./rail.spec.mjs
-COPY inspect.spec.mjs ./inspect.spec.mjs
-COPY governance.spec.mjs ./governance.spec.mjs
-COPY entitlement-locks.spec.mjs ./entitlement-locks.spec.mjs
+# Every spec in this directory runs — a spec that is never copied in
+# silently never runs in CI.
+COPY *.spec.mjs ./
 
 # Run as the image's unprivileged user (Chromium sandboxing expects it too).
 RUN chown -R pwuser:pwuser /work
