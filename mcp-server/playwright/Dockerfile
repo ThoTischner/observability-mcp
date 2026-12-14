@@ -7,11 +7,17 @@ WORKDIR /work
 
 # Install just the test runner — Chromium is already in the base image.
 # Scorecard PinnedDependenciesID flags `npm install`; the directory
-# doesn't ship a lockfile (the smoke tests deliberately use latest
-# patch releases of @playwright/test). The Playwright base image is
-# digest-pinned above; the test surface is read-only.
+# doesn't ship a lockfile. @playwright/test is pinned to the exact
+# version of the base image tag (the launch check below enforces it);
+# the base image is digest-pinned above; the test surface is read-only.
 COPY package.json package.json
 RUN npm install --no-audit --no-fund --silent
+
+# Fail the image build if @playwright/test and the base image disagree:
+# a mismatched runner looks for a browser build the image doesn't ship,
+# and every UI smoke test then dies in browserType.launch. Launching once
+# here turns that into one clear build error.
+RUN node -e "require('@playwright/test').chromium.launch().then(b => b.close()).catch(e => { console.error('Playwright runner/image version mismatch: @playwright/test ' + require('@playwright/test/package.json').version + ' cannot launch the browser in this base image. Bump package.json and the FROM tag together.\\n' + e.message.split('\\n')[0]); process.exit(1); })"
 
 COPY playwright.config.mjs ./playwright.config.mjs
 COPY smoke.spec.mjs        ./smoke.spec.mjs
