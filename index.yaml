@@ -5,6 +5,64 @@ entries:
       artifacthub.io/category: monitoring-logging
       artifacthub.io/changes: |
         - kind: changed
+          description: "appVersion → 3.9.25; chart points at the 3.9.25 image"
+        - kind: security
+          description: "The server container runs with a read-only root filesystem by default; /tmp is an emptyDir and /app/config an emptyDir seeded from the image (seed-writable init container) unless persistence is enabled. Opt out with securityContext.readOnlyRootFilesystem=false"
+        - kind: fixed
+          description: "persistence.enabled now persists Web UI edits: CONFIG_PATH is always set, so a fresh PVC no longer makes the server fall back to a path inside the container"
+      artifacthub.io/containsSecurityUpdates: "true"
+      artifacthub.io/images: |
+        - name: observability-mcp
+          image: ghcr.io/thotischner/observability-mcp:3.9.25
+          platforms:
+            - linux/amd64
+            - linux/arm64
+      artifacthub.io/license: Apache-2.0
+      artifacthub.io/links: |
+        - name: Source
+          url: https://github.com/ThoTischner/observability-mcp
+        - name: Container image
+          url: https://github.com/ThoTischner/observability-mcp/pkgs/container/observability-mcp
+        - name: npm
+          url: https://www.npmjs.com/package/@thotischner/observability-mcp
+        - name: Connector Hub
+          url: https://thotischner.github.io/observability-mcp/hub/
+      artifacthub.io/operator: "false"
+      artifacthub.io/prerelease: "false"
+      artifacthub.io/signKey: |
+        fingerprint: C240A58EC3B9D596C685FB0079826B0CB9A6329F
+        url: https://raw.githubusercontent.com/ThoTischner/observability-mcp/main/docs/helm-signing.pub.asc
+    apiVersion: v2
+    appVersion: 3.9.25
+    created: "2026-12-21T01:51:06.862829531Z"
+    description: Unified observability gateway for AI agents — one MCP server for
+      Prometheus, Loki, and any backend
+    digest: 2d0b5afbf0507bdd194c12e712e96d5a654ec3d116e8ce662a84e026f27a6db0
+    home: https://github.com/ThoTischner/observability-mcp
+    icon: https://raw.githubusercontent.com/ThoTischner/observability-mcp/main/docs/logo.svg
+    keywords:
+    - mcp
+    - model-context-protocol
+    - observability
+    - prometheus
+    - loki
+    - sre
+    - monitoring
+    - ai-agents
+    maintainers:
+    - name: ThoTischner
+      url: https://github.com/ThoTischner
+    name: observability-mcp
+    sources:
+    - https://github.com/ThoTischner/observability-mcp
+    type: application
+    urls:
+    - https://github.com/ThoTischner/observability-mcp/releases/download/observability-mcp-2.9.26/observability-mcp-2.9.26.tgz
+    version: 2.9.26
+  - annotations:
+      artifacthub.io/category: monitoring-logging
+      artifacthub.io/changes: |
+        - kind: changed
           description: "appVersion → 3.9.24; chart points at the 3.9.24 image"
         - kind: security
           description: "The server container runs with a read-only root filesystem by default; /tmp is an emptyDir and /app/config an emptyDir seeded from the image (seed-writable init container) unless persistence is enabled. Opt out with securityContext.readOnlyRootFilesystem=false"
@@ -4001,4 +4059,4 @@ entries:
     urls:
     - https://github.com/ThoTischner/observability-mcp/releases/download/observability-mcp-0.3.0/observability-mcp-0.3.0.tgz
     version: 0.3.0
-generated: "2026-12-14T10:30:29.928431345Z"
+generated: "2026-12-21T01:51:06.863017677Z"
