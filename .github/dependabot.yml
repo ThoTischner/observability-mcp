@@ -48,11 +48,21 @@ updates:
       actions:
         patterns: ["*"]
 
+  # Daily: security.yml compares the pinned Node with the tag every night,
+  # so a weekly refresh leaves it red for days after each Node release.
+  # Node is exempt from the default 3-day cooldown for the same reason.
+  # Grouped on purpose: ungrouped, Dependabot matches every new digest to
+  # the closed PR #25 (same "26-alpine" version) and never opens a PR.
   - package-ecosystem: docker
     directory: /mcp-server
     schedule:
-      interval: weekly
-      day: monday
+      interval: daily
+    cooldown:
+      default-days: 3
+      exclude: [node]
+    groups:
+      server-base-image:
+        patterns: ["*"]
 
   # Published outside the server image: the plugin SDK on npm and the
   # connectors with their own npm dependencies (security.yml audits the
@@ -85,8 +95,10 @@ updates:
       - /examples/agent
       - /examples/example-services
     schedule:
-      interval: weekly
-      day: monday
+      interval: daily
+    cooldown:
+      default-days: 3
+      exclude: [node]
 
   # Playwright test runner + its base image: one PR via the
   # multi-ecosystem group above.
