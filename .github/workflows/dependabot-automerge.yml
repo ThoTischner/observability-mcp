@@ -17,6 +17,10 @@ jobs:
   automerge:
     runs-on: ubuntu-latest
     steps:
+      # Default ref only: on pull_request_target that is main, never PR code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Merge eligible Dependabot PRs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -47,18 +51,20 @@ jobs:
 
             metadata=$(gh api "/repos/$REPO/dependabot/alerts" 2>/dev/null || true)
 
-            update_type=$(echo "$title" | grep -oE 'from [0-9.]+ to [0-9.]+' | awk '{
-              split($2, from, "."); split($4, to, ".");
-              if (from[1] != to[1]) print "major";
-              else if (from[2] != to[2]) print "minor";
-              else print "patch";
-            }')
-            update_type=${update_type:-unknown}
+            # An empty result (script failed) must skip, never merge.
+            update_type=$(node scripts/dependabot-update-type.mjs "$title" || true)
 
-            if [ "$update_type" = "major" ]; then
-              echo "  skip: major version bump — manual review"
-              continue
-            fi
+            case "$update_type" in
+              minor|patch|digest|unknown) ;;
+              major)
+                echo "  skip: major version bump — manual review"
+                continue
+                ;;
+              *)
+                echo "  skip: update type '${update_type:-none}' — manual review"
+                continue
+                ;;
+            esac
 
             checks=$(gh pr checks "$number" --repo "$REPO" --json bucket --jq '[.[].bucket] | group_by(.) | map({k:.[0], v:length}) | from_entries')
             fail=$(echo "$checks" | jq -r '.fail // 0')
